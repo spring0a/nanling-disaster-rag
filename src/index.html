@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>南岭走廊防灾地方性知识词条库与RAG问答</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;font-family:"Microsoft Yahei",sans-serif;}
+        body{background:#f5f7fa;color:#333;line-height:1.6;max-width:1200px;margin:0 auto;padding:20px;}
+        header{text-align:center;margin-bottom:30px;padding-bottom:15px;border-bottom:1px solid #ccc;}
+        .tab-wrap{display:flex;gap:10px;margin-bottom:20px;}
+        .tab{padding:8px 18px;background:#e2e8f0;border-radius:6px;cursor:pointer;}
+        .tab.active{background:#2b6cb0;color:#fff;}
+        .page{display:none;}
+        .page.show{display:block;}
+        .search-bar{margin-bottom:20px;}
+        #search-input{width:100%;padding:10px;font-size:16px;border:1px solid #cbd5e0;border-radius:6px;}
+        .card-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;}
+        .card{background:#fff;padding:16px;border-radius:8px;box-shadow:0 1px 4px #0000001a;}
+        .card h4{color:#2b6cb0;margin-bottom:6px;}
+        .ask-area{margin-top:20px;}
+        #question-input{width:100%;height:80px;padding:10px;font-size:16px;border:1px solid #cbd5e0;border-radius:6px;margin-bottom:10px;}
+        #ask-btn{padding:9px 22px;background:#2b6cb0;color:white;border:none;border-radius:6px;font-size:16px;cursor:pointer;}
+        #answer-box{margin-top:15px;background:#fff;padding:14px;border-radius:8px;min-height:100px;white-space:pre-line;}
+        .tip{font-size:14px;color:#666;margin:8px 0;}
+    </style>
+</head>
+<body>
+<header>
+    <h1>南岭走廊防灾地方性知识词条库与RAG问答原型</h1>
+    <p class="tip">课程作业Demo原型｜词条仅供演示，正式使用请核对原始文献</p>
+</header>
+
+<div class="tab-wrap">
+    <div class="tab active" data-page="home">项目首页</div>
+    <div class="tab" data-page="entry">词条浏览</div>
+    <div class="tab" data-page="chat">问答查询</div>
+</div>
+
+<div id="home" class="page show">
+    <h2>项目简介</h2>
+    <p>本项目收集南岭走廊（湘南、粤北、桂东北、赣西南）民间防灾减灾地方性知识，整理结构化词条库，实现词条浏览与知识库问答。</p>
+    <ul style="margin:12px 24px;">
+        <li>浏览：查看各地传统防灾经验与资料来源</li>
+        <li>问答：输入自然语言问题查询防灾民俗知识</li>
+    </ul>
+    <p class="tip">Demo版本：使用模拟问答逻辑；MVP版本接入大模型API实现RAG问答。</p>
+</div>
+
+<div id="entry" class="page">
+    <div class="search-bar">
+        <input id="search-input" placeholder="按地区、灾害类型搜索词条...">
+    </div>
+    <div class="card-list" id="card-container"></div>
+</div>
+
+<div id="chat" class="page">
+    <div class="ask-area">
+        <p>请输入你的问题，例如“桂北如何预防山洪？”</p>
+        <textarea id="question-input" placeholder="在此输入问题"></textarea>
+        <br>
+        <button id="ask-btn">提交查询</button>
+        <div id="answer-box">回答将展示在这里</div>
+        <p class="tip">Demo提示：当前为本地简单关键词匹配，未调用AI接口。</p>
+    </div>
+</div>
+
+<script>
+let entries = [
+    {region:"桂北龙胜山区",disaster_type:"山洪、山体滑坡",local_method:"村寨选址避开山谷冲沟，房屋修建于山坡高台；雨季定期清理山沟排水沟渠",reason:"山谷洼地极易汇集山洪，高台可以规避洪水侵袭；疏通沟渠减少雨水冲刷土体，降低滑坡风险",source:"《桂北瑶族防灾民俗调查》民俗学硕士论文"},
+    {region:"湘南郴州汝城",disaster_type:"洪涝",local_method:"修建抬高式石砌屋基，村落保留泄洪巷道，不在河道滩涂修建住房",reason:"汛期河水上涨，高屋基阻挡进水；预留巷道作为行洪通道，避免积水围困村寨",source:"湘南地方地方志《汝城县志》"},
+    {region:"粤北连南瑶族地区",disaster_type:"山体滑坡",local_method:"山坡上开垦梯田保留树根与灌丛，不随意大面积砍伐山腰林木",reason:"植被根系固住土壤，减少暴雨引发的土体垮塌",source:"南岭山地乡土生态知识调研文献"},
+    {region:"赣西南赣州崇义",disaster_type:"山洪",local_method:"山中设置多处避险高台，暴雨时节村寨轮流派人值守观察河水水位",reason:"提前观测水情，能够快速组织村民转移避险",source:"赣南民俗田野调查报告"},
+    {region:"桂北全州",disaster_type:"干旱",local_method:"山林保留水源林，村寨共建山塘蓄水池，实行轮流分水用水乡规",reason:"保护水源林维持山泉出水；山塘储存雨水，乡规约束避免用水纠纷",source:"桂东北地方志资料汇编"},
+    {region:"湘南江华",disaster_type:"滑坡、泥石流",local_method:"在容易垮塌边坡堆砌石块护坡，禁止在陡崖下方搭建民居",reason:"石块减缓雨水冲刷，避开地质危险地带从源头降低灾害损失",source:"南岭走廊地方性防灾知识研究期刊文章"},
+    {region:"粤北韶关乳源",disaster_type:"洪涝",local_method:"沿河村寨储备木排、竹筏作为应急逃生工具；家中物资放置在阁楼高处",reason:"洪水来临时方便逃生；抬高财物位置避免被洪水浸泡损毁",source:"粤北瑶族社会调查资料"},
+    {region:"赣西南吉安遂川",disaster_type:"干旱",local_method:"修建多层梯田涵养水源，保留山间小型水塘，遇到旱情集体商议灌溉次序",reason:"梯田减缓水流流失，水塘储备抗旱水源，集体分配保障基本农田用水",source:"赣西南乡土文献整理"},
+    {region:"桂北资源县",disaster_type:"山洪",local_method:"河道两岸保留原生树木，不随意砍伐河滩植被",reason:"河岸树木根系稳固河堤，削弱洪水冲击力，防止河岸溃决",source:"桂北山地民俗调研论文"},
+    {region:"湘南宜章",disaster_type:"干旱高温",local_method:"村寨共同保护山泉出水口，修建引水竹渠，制定保护水源的村规民约",reason:"维护山泉持续供水，依靠规约防止私挖破坏水源",source:"湘南非遗与乡土生态资料"},
+    {region:"粤北清远连州",disaster_type:"山体滑坡、暴雨",local_method:"村寨不在陡坡开垦菜地，雨季定期排查山体裂缝",reason:"陡坡开荒会破坏土层结构，山体出现裂缝是滑坡前兆，可以提前组织村民避险",source:"粤北乡土灾害民俗调研文献"},
+    {region:"桂东北恭城",disaster_type:"洪涝",local_method:"农家粮仓搭建在房屋二层高处，河边不修建牲畜圈舍",reason:"汛期河水上涨，抬高粮仓避免粮食被洪水浸泡损毁；河边建筑极易被洪水冲毁",source:"桂东北瑶族地方志汇编"},
+    {region:"湘南永州蓝山",disaster_type:"干旱",local_method:"山间修筑小型水塘，村寨订立乡规，旱季轮流取水灌溉农田",reason:"水塘储存雨水缓解旱情，轮流用水可以避免村民之间争夺水源产生矛盾",source:"湘南南岭乡土民俗调查报告"},
+    {region:"赣西南上犹县",disaster_type:"山洪、泥石流",local_method:"山谷村口预留避险空地，暴雨时节安排人轮流值守瞭望河道",reason:"突发山洪来临，村民可以快速撤离到空地；值守观察水位能够提前发出预警",source:"赣南山区民俗调研文献"},
+    {region:"桂北灵川",disaster_type:"干旱高温",local_method:"保护村寨周边的古树与水源林，禁止随意砍伐水源周边林木",reason:"水源林可以涵养地下水，保障旱季山泉可以持续出水供给村寨",source:"桂北民间生态习俗资料汇编"},
+    {region:"湘南宁远",disaster_type:"山洪",local_method:"村落修建石砌排水沟，不把生活垃圾堆积在沟渠之内",reason:"防止杂物堵塞排水通道，暴雨时排水通畅，减少村内积水内涝",source:"湘南山村民俗调研资料"},
+    {region:"粤北阳山",disaster_type:"滑坡",local_method:"半山腰村落不深挖山脚地基，房屋地基尽量保持原有山体土层",reason:"深挖山体地基会破坏边坡稳定性，容易诱发滑坡灾害",source:"粤北山地乡土调查报告"},
+    {region:"桂东北富川",disaster_type:"洪涝、内涝",local_method:"村落地面做斜坡设计，房屋地基统一抬高半米以上",reason:"降雨积水可以顺着斜坡排出村寨，减少房屋进水概率",source:"桂东北少数民族民俗资料"},
+    {region:"赣西南龙南",disaster_type:"干旱",local_method:"利用山间溶洞积水作为应急水源，村寨约定溶洞水源只用于应急抗旱",reason:"溶洞存水不受短期干旱影响，规约保障应急用水不被日常消耗",source:"赣南客家乡土文献汇编"},
+    {region:"湘南临武",disaster_type:"泥石流",local_method:"沟谷两侧保留灌木丛，不在冲沟附近开垦农作物",reason:"植被可以阻拦部分砂石，不在沟谷开荒减少松散泥土来源，降低泥石流破坏力",source:"南岭民间防灾习俗调研"}
+];
+
+document.querySelectorAll(".tab").forEach(tab=>{
+    tab.onclick=()=>{
+        document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+        tab.classList.add("active");
+        document.querySelectorAll(".page").forEach(p=>p.classList.remove("show"));
+        document.getElementById(tab.dataset.page).classList.add("show");
+    }
+});
+
+function renderCards(list){
+    const container=document.getElementById("card-container");
+    container.innerHTML="";
+    list.forEach(item=>{
+        const div=document.createElement("div");
+        div.className="card";
+        div.innerHTML="<h4>"+item.region+"｜"+item.disaster_type+"</h4>"+
+            "<p><b>防灾做法：</b>"+item.local_method+"</p>"+
+            "<p><b>民间逻辑：</b>"+item.reason+"</p>"+
+            "<p class='tip'><b>资料来源：</b>"+item.source+"</p>";
+        container.appendChild(div);
+    });
+}
+
+document.getElementById("search-input").oninput=e=>{
+    const kw=e.target.value.trim().toLowerCase();
+    if(!kw){renderCards(entries);return;}
+    const filter=entries.filter(x=>
+        x.region.toLowerCase().includes(kw)||x.disaster_type.toLowerCase().includes(kw)||x.local_method.toLowerCase().includes(kw)
+    );
+    renderCards(filter);
+};
+
+document.getElementById("ask-btn").onclick=()=>{
+    const q=document.getElementById("question-input").value.trim();
+    const box=document.getElementById("answer-box");
+    if(!q){box.innerText="请输入问题";return;}
+    const keys=q.toLowerCase().split(/[，。？\s、]+/).filter(Boolean);
+    const hit=entries.filter(e=>{
+        const txt=(e.region+e.disaster_type+e.local_method).toLowerCase();
+        return keys.some(k=>txt.includes(k));
+    });
+    if(hit.length===0){
+        box.innerText="【词条库无相关记录】本Demo知识库未收录该问题相关内容。";
+    }else{
+        let ans="【Demo模拟回答，MVP接入大模型生成正式回答】\n匹配到"+hit.length+"条相关词条：\n";
+        hit.forEach(h=>{
+            ans+="\n📍"+h.region+"【"+h.disaster_type+"】\n措施："+h.local_method+"\n来源："+h.source+"\n";
+        });
+        box.innerText=ans;
+    }
+};
+
+renderCards(entries);
+</script>
+</body>
+</html>
